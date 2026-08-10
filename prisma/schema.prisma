@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users     HRUser[]
+  vacancies Vacancy[]
+}
+
+model HRUser {
+  id           String   @id @default(uuid())
+  companyId    String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("HR")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id])
+}
+
+model Vacancy {
+  id        String   @id @default(uuid())
+  companyId String
+  title     String
+  status    String   @default("ACTIVE") // ACTIVE, CLOSED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company      @relation(fields: [companyId], references: [id])
+  assessments Assessment[]
+}
+
+model Candidate {
+  id        String   @id @default(uuid())
+  firstName String
+  lastName  String
+  phone     String   @unique
+  email     String?
+  city      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assessments Assessment[]
+  files       CandidateFile[]
+}
+
+model Assessment {
+  id          String   @id @default(uuid())
+  vacancyId   String
+  candidateId String
+  token       String   @unique @default(uuid())
+  status      String   @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED, UNDER_REVIEW, SHORTLISTED, INTERVIEW, REJECTED, HIRED
+  totalScore  Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vacancy   Vacancy           @relation(fields: [vacancyId], references: [id])
+  candidate Candidate         @relation(fields: [candidateId], references: [id])
+  stages    AssessmentStage[]
+  results   AssessmentResult?
+}
+
+model AssessmentStage {
+  id           String   @id @default(uuid())
+  assessmentId String
+  stageType    String // TEST, CASE, SCRIPT, SIMULATION, VIDEO
+  status       String   @default("NOT_STARTED") // NOT_STARTED, IN_PROGRESS, COMPLETED, ERROR
+  score        Float?
+  feedbackJson Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  assessment     Assessment        @relation(fields: [assessmentId], references: [id])
+  textSubmission TextSubmission?
+  answers        CandidateAnswer[]
+  aiResult       AIResult?
+}
+
+model AssessmentStageConfig {
+  id           String   @id @default(uuid())
+  stageType    String   @unique
+  weight       Float
+  timeLimitMin Int?
+  createdAt    DateTime @default(now())
+}
+
+model Question {
+  id            String   @id @default(uuid())
+  category      String
+  questionText  String
+  optionsJson   Json
+  correctAnswer String
+  explanation   String?
+  difficulty    String?
+  createdAt     DateTime @default(now())
+
+  answers CandidateAnswer[]
+}
+
+model CandidateAnswer {
+  id                String   @id @default(uuid())
+  assessmentStageId String
+  questionId        String
+  selectedAnswer    String
+  isCorrect         Boolean
+  createdAt         DateTime @default(now())
+
+  stage    AssessmentStage @relation(fields: [assessmentStageId], references: [id])
+  question Question        @relation(fields: [questionId], references: [id])
+}
+
+model TextSubmission {
+  id                String   @id @default(uuid())
+  assessmentStageId String   @unique
+  content           String   @db.Text
+  createdAt         DateTime @default(now())
+
+  stage AssessmentStage @relation(fields: [assessmentStageId], references: [id])
+}
+
+model CandidateFile {
+  id          String   @id @default(uuid())
+  candidateId String
+  fileType    String // CV, VIDEO
+  storageKey  String
+  mimeType    String
+  fileName    String
+  size        Int
+  createdAt   DateTime @default(now())
+
+  candidate Candidate @relation(fields: [candidateId], references: [id])
+}
+
+model AIResult {
+  id                String   @id @default(uuid())
+  assessmentStageId String   @unique
+  rawResponse       Json
+  processedScore    Float
+  evidence          String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  stage AssessmentStage @relation(fields: [assessmentStageId], references: [id])
+}
+
+model AssessmentResult {
+  id             String   @id @default(uuid())
+  assessmentId   String   @unique
+  recommendation String // STRONG_RECOMMENDATION, RECOMMEND_INTERVIEW, REVIEW, NOT_RECOMMENDED
+  strengths      Json
+  weaknesses     Json
+  createdAt      DateTime @default(now())
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  entity    String
+  entityId  String
+  action    String
+  details   Json?
+  userId    String?
+  createdAt DateTime @default(now())
+}
