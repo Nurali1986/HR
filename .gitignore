@@ -47,3 +47,5 @@ node_modules
 .agents
 .claude
 .windsurf
+dev.log
+start-pg.sh
